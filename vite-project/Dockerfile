@@ -1,38 +1,25 @@
-# syntax=docker/dockerfile:1
+FROM node:20-alpine
 
-# Comments are provided throughout this file to help you get started.
-# If you need more help, visit the Dockerfile reference guide at
-# https://docs.docker.com/go/dockerfile-reference/
+# 1. Create user and group
+RUN addgroup app && adduser -S -G app app
 
-# Want to help us make this template better? Share your feedback here: https://forms.gle/ybq9Krt8jtBL3iCk7
+# 2. Set WORKDIR (Docker creates this as root)
+WORKDIR /app
 
-ARG NODE_VERSION=24.13.0
+# 3. Change ownership of /app to our user immediately
+RUN chown app:app /app
 
-FROM node:${NODE_VERSION}-alpine
+# 4. Switch to the non-root user BEFORE copying files
+USER app
 
-# Use production node environment by default.
-ENV NODE_ENV production
+# 5. Copy files (The --chown flag is the secret weapon here)
+# This ensures the files are owned by 'app' the moment they enter the image
+COPY --chown=app:app package*.json ./
 
+RUN npm install
 
-WORKDIR /usr/src/app
+COPY --chown=app:app . .
 
-# Download dependencies as a separate step to take advantage of Docker's caching.
-# Leverage a cache mount to /root/.npm to speed up subsequent builds.
-# Leverage a bind mounts to package.json and package-lock.json to avoid having to copy them into
-# into this layer.
-RUN --mount=type=bind,source=package.json,target=package.json \
-    --mount=type=bind,source=package-lock.json,target=package-lock.json \
-    --mount=type=cache,target=/root/.npm \
-    npm ci --omit=dev
-
-# Run the application as a non-root user.
-USER node
-
-# Copy the rest of the source files into the image.
-COPY . .
-
-# Expose the port that the application listens on.
 EXPOSE 5173
 
-# Run the application.
-CMD npm run dev
+CMD ["npm", "run", "dev"]
